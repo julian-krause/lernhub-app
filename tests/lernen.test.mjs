@@ -108,9 +108,15 @@ try {
   check(/\+(10|20) XP/.test(await text('.lrn-frage[data-frage="3"] .chip.xp')) && /\+3 XP/.test(await text('.lrn-frage[data-frage="2"] .chip.xp')), 'Spiel: richtige Prüffrage 10 XP (Glückstreffer 20), Vorhersage 3 XP');
   check(/Schritt C/.test(await text('.lrn-plan li.jetzt')) && (await win.$$('.lrn-plan li.done')).length === 2, 'Plan rückt mit: Schritt 3 ist „jetzt“');
 
-  await win.click('.lrn-frage[data-frage="4"] [data-lrn-opt="2"]');
+  check(/Mehrere können zutreffen/.test(await text('.lrn-frage[data-frage="4"]')) && (await win.$('.lrn-frage[data-frage="4"] .lrn-opts.mehrfach')) !== null, 'Mehrfachauswahl: Hinweis „Mehrere können zutreffen“');
+  await win.click('.lrn-frage[data-frage="4"] [data-lrn-opt="0"]');
+  await win.keyboard.press('3');
+  check((await win.$$('.lrn-frage[data-frage="4"] .lrn-opt.gew')).length === 2, 'Mehrfachauswahl: Klick und Taste wählen zwei Optionen zugleich');
+  await win.keyboard.press('1');
+  check((await win.$$('.lrn-frage[data-frage="4"] .lrn-opt.gew')).length === 1, 'Mehrfachauswahl: noch einmal tippen wählt ab');
   await win.keyboard.press('Enter');
   await win.waitForSelector('.lrn-rueck', { timeout: 15000 });
+  check(/Mehrfachauswahl/.test(zuege().at(-1).ein) && /zutreffend sind C\)/.test(zuege().at(-1).ein), 'Mehrfachauswahl: Claude bekommt Wahl und zutreffende Optionen');
   const rs = await text('.lrn-rueck');
   check(/Punkt eins/.test(rs) && /Noch offen/.test(rs) && /67 %/.test(rs), 'Rückschau mit Gelerntem, „Noch offen“ und Score 67 % (2 von 3 Prüffragen, Vorhersage zählt nicht)');
   check(!rmLesen().lessons.find((l) => l.id === ID).done, 'vor „Lektion abschließen“ ist in der Roadmap nichts eingetragen');

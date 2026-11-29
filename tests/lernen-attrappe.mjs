@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // claude-Attrappe für tests/lernen.test.mjs: antwortet wie `claude -p --output-format json --json-schema` im
-// Lehrmodus. Start → Plan + Schritt 1 + Prüffrage (Auswahl), dann Vorhersage, freie Prüffrage, Auswahl, Abschluss.
+// Lehrmodus. Start → Plan + Schritt 1 + Prüffrage (Auswahl), dann Vorhersage, freie Prüffrage, Mehrfachauswahl (eine trifft zu), Abschluss.
 import fs from 'fs';
 const args = process.argv.slice(2);
 const sid = args[args.indexOf('--session-id') + 1] || args[args.indexOf('--resume') + 1] || 'x';
@@ -19,7 +19,7 @@ process.stdin.on('end', () => {
   else if (/^Antwort auf Frage 2 /.test(ein)) x = { art: 'frage', schritt: 2, text: 'Deine Vorhersage stimmt. Schritt-2-Unterricht.', rolle: 'pruefung',
     frage: 'Wie viele Objekte entstehen?', optionen: [], loesung: 'GEHEIM-LSG: 42', erklaerung: 'GEHEIM-ERKL-3' };
   else if (/^Antwort auf Frage 3 /.test(ein)) x = { art: 'frage', bewertung: 'richtig', schritt: 3, text: 'Stimmt. Schritt-3-Unterricht.', rolle: 'pruefung',
-    frage: 'Letzte Frage: Was ist ein Tag-Objekt?', optionen: ['ein Blob', 'ein Tree', 'ein eigenes Objekt', 'ein Commit'], richtig: 2, erklaerung: 'GEHEIM-ERKL-4' };
+    frage: 'Letzte Frage: Was ist ein Tag-Objekt?', optionen: ['ein Blob', 'ein Tree', 'ein eigenes Objekt', 'ein Commit'], mehrfach: true, richtige: [2], erklaerung: 'GEHEIM-ERKL-4' };
   else if (/^Antwort auf Frage 4 |\[ABSCHLIESSEN\]/.test(ein)) x = abschluss;
   else x = { art: 'text', text: 'Antwort ohne Frage.' };
   setTimeout(() => process.stdout.write(JSON.stringify({ type: 'result', is_error: false, result: '', session_id: sid, structured_output: x })), 300);

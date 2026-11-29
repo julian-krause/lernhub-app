@@ -96,6 +96,10 @@ try {
   await handy.click('[data-opt="1"]');
   await handy.waitForSelector('.sicher [data-sicher="sicher"]');
   check(/B gewählt/.test(await text('.frage-hilfe')), 'Antippen wählt, das Dock fragt „Wie sicher?“');
+  check(/Mehrere können zutreffen/.test(await text('.fkarte.offen')), 'Mehrfachauswahl: Hinweis auf der Karte');
+  await handy.click('[data-opt="3"]');
+  await warte(async () => /B, D gewählt/.test(await text('.frage-hilfe')), { text: 'zweite Option' });
+  check((await handy.$$('.fkarte.offen .opt.gew')).length === 2, 'Mehrfachauswahl: zweites Antippen wählt eine weitere Option dazu');
   await bild('3-sicher');
   await handy.click('[data-sicher="sicher"]');
   await handy.waitForSelector('.fkarte .opt.richtig', { timeout: 10000 });

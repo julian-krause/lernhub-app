@@ -21,7 +21,10 @@ import { xpLektion } from './regeln.js';
 const L = window.lernhub;
 let hooks = { toast: () => {}, zeichnen: () => {}, nav: () => {}, geaendert: () => {}, neuLaden: () => {} };
 const entwurf = {};            // Kursschlüssel → Text im Feld
-const wahl = {};               // Kursschlüssel → gewählte Option der offenen Frage
+const wahl = {};               // Kursschlüssel → gewählte Option der offenen Frage (Mehrfachauswahl: Liste)
+// Auswahl: eine Option (Zahl) oder bei Mehrfachauswahl eine Liste; dasselbe für q.richtig
+const hat = (w, i) => (Array.isArray(w) ? w.includes(i) : w === i);
+const gewaehlt = (w) => (Array.isArray(w) ? w.length > 0 : w != null);
 const sicher = {};             // Kursschlüssel → sicher | unsicher | geraten
 const gesehen = {};            // Kursschlüssel → Zahl der Verlaufseinträge beim letzten Zeichnen (fürs Scrollen)
 let uhr = null;
@@ -213,7 +216,7 @@ function naechsteImStrom(c) {
 // Falsch beantwortete Auswahl-Prüffragen merken, sie kommen als Comeback-Fragen zurück
 function falschMerken(s) {
   for (const q of s.verlauf) {
-    if (q.art !== 'frage' || q.rolle !== 'pruefung' || q.frei || !q.aufgedeckt || q.ersetzt || q.korrekt !== false || q.richtig == null) continue;
+    if (q.art !== 'frage' || q.rolle !== 'pruefung' || q.frei || !q.aufgedeckt || q.ersetzt || q.korrekt !== false || q.richtig == null || q.mehrfach) continue;
     const key = `${s.id}:c${q.nr}`;
     if (S.strom.falsch.some((f) => f.key === key)) continue;
     S.strom.falsch.push({ key, kurs: s.kurs, t: Date.now(), frage: q.frage, optionen: q.optionen, richtig: q.richtig, erklaerung: q.erklaerung, wieder: false });
@@ -401,12 +404,13 @@ function frageKarte(c, s, q) {
   let rumpf = '';
   if (!q.frei) {
     const gew = offen ? wahl[c.key] : a.wahl;
-    rumpf = `<div class="lrn-opts">${q.optionen.map((o, i) => {
+    rumpf = `${q.mehrfach ? '<p class="lrn-mehrfach">Mehrere können zutreffen</p>' : ''}<div class="lrn-opts${q.mehrfach ? ' mehrfach' : ''}">${q.optionen.map((o, i) => {
       const kl = ['lrn-opt'];
-      if (gew === i) kl.push('gew');
-      if (q.aufgedeckt && q.richtig === i) kl.push('richtig');
-      if (q.aufgedeckt && a.wahl === i && q.richtig !== i) kl.push('falsch');
-      if (jetzt && q.aufgedeckt && q.rolle !== 'vorhersage') kl.push(q.richtig === i && a.wahl === i ? 'puls' : a.wahl === i ? 'wackeln' : '');
+      if (hat(gew, i)) kl.push('gew');
+      if (q.aufgedeckt && hat(q.richtig, i)) kl.push('richtig');
+      if (q.aufgedeckt && q.mehrfach && hat(q.richtig, i) && !hat(a.wahl, i)) kl.push('fehlt');
+      if (q.aufgedeckt && hat(a.wahl, i) && !hat(q.richtig, i)) kl.push('falsch');
+      if (jetzt && q.aufgedeckt && q.rolle !== 'vorhersage') kl.push(hat(q.richtig, i) && hat(a.wahl, i) ? 'puls' : hat(a.wahl, i) ? 'wackeln' : '');
       const inhalt = `<span class="lrn-b">${BUCHSTABE(i)}</span><span class="ueb-prose sel">${md(o)}</span>`;
       return offen ? `<button class="${kl.join(' ')}" data-lrn-opt="${i}" title="Taste ${i + 1}">${inhalt}</button>` : `<div class="${kl.join(' ')}">${inhalt}</div>`;
     }).join('')}</div>`;
@@ -555,7 +559,7 @@ const feld = (c, s, ph, rows = 2) => `<textarea id="lrn-text" rows="${rows}" pla
 
 // Beschriftung und Zustand des Sendeknopfs bei offener Frage
 function sendeKnopf(c, s, q) {
-  const t = (entwurf[c.key] || '').trim(), hatWahl = wahl[c.key] != null;
+  const t = (entwurf[c.key] || '').trim(), hatWahl = gewaehlt(wahl[c.key]);
   if (q.frei) return { text: 'Antworten', aus: !t };
   return hatWahl ? { text: 'Antworten', aus: false } : { text: t ? 'Rückfrage senden' : 'Antworten', aus: !t };
 }
@@ -581,7 +585,7 @@ function dock(c, s) {
     return `<div class="ueb-dock" style="${cc(c)}"><div class="ueb-dock-in">
       <div class="lrn-sicher"><span class="ueb-eyebrow" style="margin:0">Wie sicher?</span>${SICHER.map(([w, lbl]) => `<button class="lrn-chip${sicher[c.key] === w ? ' on' : ''}" data-lrn-sicher="${w}">${lbl}</button>`).join('')}</div>
       <div class="ueb-feld"><div class="ueb-eyebrow">${q.frei ? 'Deine Antwort' : 'Deine Gedanken'}</div>${feld(c, s, q.frei ? 'Antwort hier schreiben, gern mit deinem Gedankengang.' : 'Optional: laut denken. Ohne Auswahl geht der Text als Rückfrage an Claude.', q.frei ? 3 : 2)}</div>
-      <div class="ueb-zeile">${mic()}<span class="muted klein">${q.frei ? '↵ sendet' : '1–' + q.optionen.length + ' wählt · ↵ sendet'}</span><span class="sp"></span>
+      <div class="ueb-zeile">${mic()}<span class="muted klein">${q.frei ? '↵ sendet' : '1–' + q.optionen.length + (q.mehrfach ? ' wählt mehrere' : ' wählt') + ' · ↵ sendet'}</span><span class="sp"></span>
         <button class="btn sm ghost" data-lrn="weissnicht" ${denkt ? 'disabled' : ''} title="Keine Schätzung: zählt als nicht gewusst">Weiß ich nicht</button>
         <button class="btn los haupt" data-lrn="senden" ${denkt || k.aus ? 'disabled' : ''}>${k.text}</button></div>
     </div></div>`;
@@ -876,7 +880,7 @@ async function aktion(was) {
     if (D.interim && D.kurs === c.key) { anhaengen(c, D.interim); D.interim = ''; }
     const t = (entwurf[c.key] || '').trim();
     let r;
-    if (q && (q.frei ? t : wahl[c.key] != null)) r = await L.lernenSenden(c.key, 'antwort', { wahl: wahl[c.key], sicherheit: sicher[c.key], text: t });
+    if (q && (q.frei ? t : gewaehlt(wahl[c.key]))) r = await L.lernenSenden(c.key, 'antwort', { wahl: wahl[c.key], sicherheit: sicher[c.key], text: t });
     else if (t) r = await L.lernenSenden(c.key, 'text', { text: t });
     else return;
     if (ok(r)) leeren(c);
@@ -886,9 +890,15 @@ async function aktion(was) {
 function waehlen(c, i) {
   const s = sitzung(c), q = offeneFrage(s);
   if (!q || q.frei || s.zustand === 'denkt' || i < 0 || i >= q.optionen.length) return;
-  wahl[c.key] = wahl[c.key] === i ? null : i;
-  if (wahl[c.key] != null) ton.auswahl();
-  document.querySelectorAll('.lrn-frage.offen [data-lrn-opt]').forEach((b) => b.classList.toggle('gew', +b.dataset.lrnOpt === wahl[c.key]));
+  if (q.mehrfach) {
+    const w = Array.isArray(wahl[c.key]) ? wahl[c.key] : [];
+    wahl[c.key] = w.includes(i) ? w.filter((k) => k !== i) : [...w, i].sort((x, y) => x - y);
+    if (wahl[c.key].includes(i)) ton.auswahl();
+  } else {
+    wahl[c.key] = wahl[c.key] === i ? null : i;
+    if (wahl[c.key] != null) ton.auswahl();
+  }
+  document.querySelectorAll('.lrn-frage.offen [data-lrn-opt]').forEach((b) => b.classList.toggle('gew', hat(wahl[c.key], +b.dataset.lrnOpt)));
   knopfNeu(c);
 }
 
@@ -1011,6 +1021,6 @@ document.addEventListener('keydown', (e) => {
   if (s.zustand === 'denkt') { if (imFeld) e.preventDefault(); return; }
   const t = (entwurf[c.key] || '').trim();
   if (!q && !t && !s.abschluss && s.stat.gestellt) { e.preventDefault(); aktion('weiter'); return; }
-  if (q && !q.frei && wahl[c.key] != null) { e.preventDefault(); aktion('senden'); return; }
+  if (q && !q.frei && gewaehlt(wahl[c.key])) { e.preventDefault(); aktion('senden'); return; }
   if (imFeld || e.metaKey) { e.preventDefault(); if (t) aktion('senden'); }
 });

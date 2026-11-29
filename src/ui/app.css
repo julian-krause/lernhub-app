@@ -677,6 +677,12 @@ button.lrn-opt:hover { background: var(--surface-hover); }
 @keyframes steigen { 0% { transform: translateY(8px) scale(.8); opacity: 0; } 15% { transform: translateY(0) scale(1.1); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-34px) scale(1); opacity: 0; } }
 .lrn-opt.richtig, .lrn-opt.richtig:hover { border-color: var(--los); background: var(--los-soft); }
 .lrn-opt.richtig .lrn-b { background: var(--los); color: var(--on-los); }
+/* Mehrfachauswahl: eckige Kästchen statt Buchstaben-Knöpfen, übersehene richtige Optionen gestrichelt */
+.lrn-mehrfach { margin: 10px 0 -4px; font-size: 12.5px; font-weight: 600; color: var(--cc); }
+.lrn-opts.mehrfach .lrn-b { border-radius: 4px; outline: 1.5px solid var(--rule-strong); outline-offset: -1.5px; }
+.lrn-opts.mehrfach .lrn-opt.gew .lrn-b, .lrn-opts.mehrfach .lrn-opt.richtig .lrn-b, .lrn-opts.mehrfach .lrn-opt.falsch .lrn-b { outline: none; }
+.lrn-opt.richtig.fehlt, .lrn-opt.richtig.fehlt:hover { border-style: dashed; background: transparent; }
+.lrn-opt.richtig.fehlt .lrn-b { background: transparent; color: var(--los); outline: 1.5px dashed var(--los); }
 .puls { animation: puls-los .75s ease-out; }
 @keyframes puls-los { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--los) 55%, transparent); transform: scale(1); } 35% { transform: scale(1.02); } 100% { box-shadow: 0 0 0 12px transparent; transform: scale(1); } }
 .wackeln { animation: wackeln .42s ease-in-out; }

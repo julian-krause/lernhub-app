@@ -24,6 +24,9 @@ const SCHLUESSEL = (() => { const k = []; try { k.push(new URLSearchParams(locat
 let TOKEN = SCHLUESSEL[0] || '';
 const gruendlich = (t) => { try { localStorage.setItem('lh-token', t); } catch { } };
 const BUCHSTABE = (i) => String.fromCharCode(65 + i);
+// Auswahl: eine Option (Zahl) oder bei Mehrfachauswahl eine Liste; dasselbe für q.richtig
+const hat = (w, i) => (Array.isArray(w) ? w.includes(i) : w === i);
+const gewaehlt = (w) => (Array.isArray(w) ? w.length > 0 : w != null);
 const PAUSE_MAX = 10 * 60000;
 
 // ---------------------------------------------------------------- Zustand
@@ -443,14 +446,15 @@ function frageKarte(c, s, q, i) {
   let rumpf = '';
   if (!q.frei) {
     const gew = offen ? Z.wahl[c.key] : a.wahl;
-    rumpf = `<div class="optionen">${q.optionen.map((o, k) => {
-      const kl = ['opt'];
-      if (gew === k && !q.aufgedeckt) kl.push('gew');
-      if (q.aufgedeckt && q.richtig === k) kl.push('richtig');
-      if (q.aufgedeckt && a.wahl === k && q.richtig !== k) kl.push('falsch');
-      if (q.aufgedeckt && a.wahl !== k && q.richtig !== k) kl.push('aus');
-      if (!q.aufgedeckt && !offen && a.wahl !== k) kl.push('aus');
-      if (jetzt && q.aufgedeckt && a.wahl === k) kl.push(q.richtig === k ? 'puls' : 'wackeln');
+    rumpf = `${q.mehrfach ? '<p class="mehrfach-hinweis">Mehrere können zutreffen</p>' : ''}<div class="optionen${q.mehrfach ? ' mehrfach' : ''}">${q.optionen.map((o, k) => {
+      const kl = ['opt'], r = hat(q.richtig, k), w = hat(a.wahl, k);
+      if (hat(gew, k) && !q.aufgedeckt) kl.push('gew');
+      if (q.aufgedeckt && r) kl.push('richtig');
+      if (q.aufgedeckt && r && !w && q.mehrfach) kl.push('fehlt');
+      if (q.aufgedeckt && w && !r) kl.push('falsch');
+      if (q.aufgedeckt && !w && !r) kl.push('aus');
+      if (!q.aufgedeckt && !offen && !w) kl.push('aus');
+      if (jetzt && q.aufgedeckt && w) kl.push(r ? 'puls' : 'wackeln');
       const inhalt = `<span class="b">${BUCHSTABE(k)}</span><span class="t prose">${md(o).replace(/^<p>|<\/p>$/g, '')}</span>`;
       return offen ? `<button class="${kl.join(' ')}" data-opt="${k}">${inhalt}</button>` : `<div class="${kl.join(' ')}">${inhalt}</div>`;
     }).join('')}</div>`;
@@ -545,14 +549,14 @@ function lernenDock(c, s) {
   if (q) {
     const wahl = Z.wahl[c.key];
     if (!q.frei) {
-      if (wahl == null) return `<p class="frage-hilfe">${denkt ? 'Claude denkt …' : 'Tipp die Antwort an, die stimmt.'}</p>
+      if (!gewaehlt(wahl)) return `<p class="frage-hilfe">${denkt ? 'Claude denkt …' : q.mehrfach ? 'Tipp alle Antworten an, die stimmen.' : 'Tipp die Antwort an, die stimmt.'}</p>
         ${chips(RUECK_OFFEN, 'data-rueck')}
         ${mitFeld(c) ? feldHtml(c, 'Rückfrage zur Frage …') : ''}
         <div class="zeile"><button class="btn leicht" data-a="weissnicht" ${denkt ? 'disabled' : ''}>Weiß ich nicht</button>${Z.leise ? stiftKnopf(c, 'Rückfrage schreiben') : ''}</div>`;
-      return `<p class="frage-hilfe">${BUCHSTABE(wahl)} gewählt. Wie sicher bist du? (schickt ab)</p>
+      return `<p class="frage-hilfe">${Array.isArray(wahl) ? wahl.map(BUCHSTABE).join(', ') + ' gewählt, weitere antippen oder' : BUCHSTABE(wahl) + ' gewählt.'} Wie sicher bist du? (schickt ab)</p>
         ${mitFeld(c) ? feldHtml(c, 'Optional: deine Gedanken dazu', { senden: null }) : ''}
         <div class="sicher">${SICHER.map(([w, l]) => `<button class="btn s-${w}" data-sicher="${w}" ${denkt ? 'disabled' : ''}>${l}</button>`).join('')}</div>
-        <div class="zeile"><button class="btn leicht" data-a="abwaehlen">Andere Antwort</button>${Z.leise ? stiftKnopf(c, 'Gedanken') : ''}</div>`;
+        <div class="zeile"><button class="btn leicht" data-a="abwaehlen">${q.mehrfach ? 'Auswahl leeren' : 'Andere Antwort'}</button>${Z.leise ? stiftKnopf(c, 'Gedanken') : ''}</div>`;
     }
     // freie Frage
     if (q.gezeigt) return `<p class="frage-hilfe">Hattest du es? Sei ehrlich, das steuert, was Claude als Nächstes macht.</p>
@@ -778,7 +782,13 @@ app.addEventListener('click', async (e) => {
   if (d.ueben) { const k = kursVon(d.ueben); if (k) uebenLos(k); return; }
   if (d.uebenWechsel) { const k = kursVon(d.uebenWechsel); if (!k) return; navi({ name: 'ueben', key: k.key }); if (!Z.ueb[k.key]) await tu('ueben:starten', { key: k.key, leise: Z.leise }); else if (!offeneAufgabe(Z.ueb[k.key]) && Z.ueb[k.key].zustand !== 'denkt') uebenSenden(k, 'weiter'); return; }
   // Lernen: Option, Sicherheit, Selbsteinschätzung, Schnellknöpfe
-  if (d.opt != null && c) { const i = +d.opt; Z.wahl[c.key] = Z.wahl[c.key] === i ? undefined : i; if (Z.wahl[c.key] === undefined) delete Z.wahl[c.key]; ton('auswahl'); zeichnen(); return; }
+  if (d.opt != null && c) {
+    const i = +d.opt, q = offeneFrage(aktivL(c)), alt = Z.wahl[c.key];
+    if (q && q.mehrfach) { const w = Array.isArray(alt) ? alt : []; Z.wahl[c.key] = w.includes(i) ? w.filter((k) => k !== i) : [...w, i].sort((x, y) => x - y); }
+    else Z.wahl[c.key] = alt === i ? undefined : i;
+    if (!gewaehlt(Z.wahl[c.key])) delete Z.wahl[c.key];
+    ton('auswahl'); zeichnen(); return;
+  }
   if (d.sicher && c) return lernenSenden(c, 'antwort', { wahl: Z.wahl[c.key], sicherheit: d.sicher, text: (Z.entwurf[c.key] || '').trim() });
   if (d.selbst && c) return lernenSenden(c, 'antwort', { selbst: d.selbst, text: (Z.entwurf[c.key] || '').trim() });
   if (d.rueck && c) return lernenSenden(c, 'text', { text: d.rueck });

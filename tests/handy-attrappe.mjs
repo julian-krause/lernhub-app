@@ -15,7 +15,7 @@ process.stdin.on('end', () => {
   let x;
   // ---- Lernen
   if (/\[Uni-Lektion\]/.test(ein)) x = { art: 'frage', plan: ['Schritt A', 'Schritt B'], schritt: 1, text: 'Schritt-1-Unterricht: **HEAD** zeigt auf einen Branch.',
-    rolle: 'pruefung', frage: 'Worauf zeigt `HEAD` nach `git switch dev`?', optionen: ['auf den Commit', 'auf refs/heads/dev', 'auf den Tree', 'auf den Index'], richtig: 1, erklaerung: 'ERKL-1: symbolische Referenz.' };
+    rolle: 'pruefung', frage: 'Worauf zeigt `HEAD` nach `git switch dev`?', optionen: ['auf den Commit', 'auf refs/heads/dev', 'auf den Tree', 'über den Branch indirekt auf dessen Commit'], mehrfach: true, richtige: [1, 3], erklaerung: 'ERKL-1: symbolische Referenz.' };
   else if (/^Antwort auf Frage 1 /.test(ein)) x = { art: 'frage', schritt: 2, text: 'Auflösung 1. Schritt-2-Unterricht.', rolle: 'pruefung',
     frage: 'Wie viele Objekte entstehen bei einem Commit mit einer neuen Datei?', optionen: [], loesung: 'LSG-2: drei (Blob, Tree, Commit)', erklaerung: 'ERKL-2' };
   else if (/^Antwort auf Frage 2 /.test(ein)) x = { art: 'text', bewertung: 'keine', text: 'NACH-SELBST: Gut eingeschätzt. Blob, Tree und Commit.' };

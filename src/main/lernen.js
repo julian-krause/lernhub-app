@@ -5,7 +5,8 @@
 //   - Jeder Zug ist ein `claude -p`-Aufruf (erster mit --session-id, danach --resume), Antwort im festen Schema:
 //     art "frage" (Auflösung + ein Schritt Unterricht + genau eine Frage), "text" (Antwort auf eine Rückfrage),
 //     "abschluss" (Rückschau und Kern je Schritt fürs Merkblatt).
-//   - Auswahlfragen bewertet Lernhub selbst und zeigt Lösung und Erklärung sofort; freie Antworten bewertet Claude
+//   - Auswahlfragen (auch Mehrfachauswahl: mehrfach, richtig = Liste, jede Option einzeln gewertet; eine falsch = teils)
+//     bewertet Lernhub selbst und zeigt Lösung und Erklärung sofort; freie Antworten bewertet Claude
 //     im nächsten Zug (Feld bewertung). Vorhersagen zählen nicht zum Score und werden erst mit Claudes Auflösung
 //     aufgedeckt.
 //   - Jede Nachricht des Lernenden trägt die Lektionsuhr („[Lektionsuhr: x von B Min.]“): Das Budget ist die
@@ -60,7 +61,9 @@ const SCHEMA = {
     rolle: { type: 'string', enum: ['pruefung', 'abruf', 'vorhersage'], description: 'frage: pruefung (nach der Erklärung, zählt) oder vorhersage (vor dem Schritt, zählt nicht). abruf nicht benutzen.' },
     frage: { type: 'string', description: 'frage: der Fragetext. Steht für sich: Fall, Zahlen und der Code, um den es geht, stehen hier. Kein Verweis auf frühere Lektionen, die Vorlesung oder Folien.' },
     optionen: { type: 'array', items: { type: 'string' }, description: 'frage: genau 4 Optionen für eine Auswahlfrage, ohne Buchstaben davor: die richtige und 3 plausible Fehlantworten. Leer = freie Antwort.' },
-    richtig: { type: 'integer', description: 'frage mit Optionen: Index der richtigen Option, ab 0.' },
+    richtig: { type: 'integer', description: 'frage mit Optionen (eine richtig): Index der richtigen Option, ab 0.' },
+    mehrfach: { type: 'boolean', description: 'frage mit Optionen: true = Mehrfachauswahl, mehrere Optionen können zutreffen (dann richtige statt richtig). Nur ab und zu.' },
+    richtige: { type: 'array', items: { type: 'integer' }, description: 'frage mit mehrfach: die Indizes aller zutreffenden Optionen, ab 0, mindestens 1, höchstens 3.' },
     loesung: { type: 'string', description: 'frage ohne Optionen: die festgelegte richtige Antwort, kurz.' },
     erklaerung: { type: 'string', description: 'frage: warum die richtige Antwort richtig ist. Erst begründen, dann richtig/loesung festlegen. Der Lernende sieht sie nach seiner Antwort.' },
     bewertung: { type: 'string', enum: ['keine', 'richtig', 'teils', 'falsch'], description: 'Dein Urteil über seine letzte FREIE Antwort. keine = es war keine Antwort (Rückfrage) oder es gab keine freie Frage.' },
@@ -80,6 +83,9 @@ const WEITER = '[WEITER] Das Go des Lernenden: Mach mit dem nächsten Schritt we
 const ENDE = '[ABSCHLIESSEN] Der Lernende will die Lektion jetzt abschließen. Antworte mit art "abschluss": Rückschau, gelernt, offen, nachlesen, kernaussage und schritte (nur was du wirklich unterrichtet hast).';
 const SICHER = { sicher: 'sicher', unsicher: 'unsicher', geraten: 'geraten' };
 const BUCHSTABE = (i) => String.fromCharCode(65 + i);
+// Mehrfachauswahl: gültige, sortierte Indizes ohne Doppelte; Fehler = Optionen, die falsch zugeordnet sind
+const mehrfachWahl = (a, n) => [...new Set((Array.isArray(a) ? a : [a]).map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < n))].sort((x, y) => x - y);
+const mehrfachFehler = (wahl, richtig, n) => { let f = 0; for (let i = 0; i < n; i++) if (wahl.includes(i) !== richtig.includes(i)) f++; return f; };
 
 function lies(f) { try { return fs.readFileSync(f, 'utf8'); } catch { return ''; } }
 // Etwa ein Schritt je 3 Min. (seit 13.11.2026; vorher je 4 Min.: Schritte wurden zu dicht)
@@ -102,6 +108,7 @@ Du antwortest IMMER im JSON-Schema, eine Antwort je Zug.
 - **art "frage"** ist der normale Zug: "text" = erst die Auflösung seiner letzten Antwort, dann der Unterricht EINES Schritts; danach genau EINE Frage in den Feldern frage, rolle, optionen + richtig (Auswahl) oder loesung (frei), erklaerung, schritt. Der Zug endet damit. Eine Frage als Fließtext in "text" ist ein Protokollbruch: Die App zeigt nur die Felder als Fragekarte.
 - Im ERSTEN Zug zusätzlich "plan": die Titel der Schritte (höchstens ${s.maxSchritte}). Du fragst nicht, ob der Plan passt, sondern unterrichtest sofort Schritt 1.
 - **Auswahlfrage = immer genau 4 Optionen**, nie 2 oder 3: die richtige und 3 Fehlantworten. Jede Fehlantwort ist ein typischer Denkfehler oder eine echte Verwechslung aus dem Stoff, keine offensichtlich absurde Füllung. Alle vier sind ähnlich lang und gleich konkret, die richtige verrät sich nicht durch Länge oder Genauigkeit. Kein „alle genannten“ und kein „keine davon“. Die Position der richtigen Option wechselt.
+- **Mehrfachauswahl (ab und zu, nicht immer):** Wo mehrere Aussagen zugleich stimmen können (Eigenschaften, Bedingungen, Beispiele, „Welche Aussagen treffen zu?“), setz mehrfach true und in richtige die Indizes aller zutreffenden Optionen. Auch hier genau 4 Optionen; meist treffen 2 oder 3 zu, manchmal nur eine, nie alle vier. Er weiß, dass mehrere zutreffen können, aber nicht wie viele: Die Zahl steht nicht in der Frage. Die App wertet jede Option einzeln: alles richtig zugeordnet = richtig, eine falsch zugeordnet = teils, sonst falsch. Etwa jede vierte bis fünfte Auswahlfrage, nur wo es inhaltlich passt; die erklaerung sagt zu jeder Option kurz, warum sie zutrifft oder nicht.
 - **Auswahlfrage:** Die App bewertet sie selbst und zeigt dem Lernenden sofort Richtig oder Falsch, die richtige Option und deine erklaerung. Du bekommst seine Wahl, das Ergebnis, seine Sicherheit und seine Gedanken. Bei einer Vorhersage zeigt die App nichts davon: Du löst sie zu Beginn des nächsten Zugs auf.
 - **Freie Frage:** Du bekommst seinen Text und setzt im nächsten Zug "bewertung" (richtig, teils, falsch). Erst dann sieht er loesung und erklaerung. War sein Text keine Antwort, sondern eine Rückfrage: bewertung "keine", art "text", die Frage bleibt offen.
 - **art "text"**: Antwort auf eine Rückfrage, ohne neue Frage. Ist dabei noch eine Frage offen, bleibt sie offen. Ist keine offen, wartet die App auf sein Go („[WEITER]“) oder seine nächste Nachricht.
@@ -160,7 +167,7 @@ function stromEinstieg(s) {
 // die Marke. So bleibt der Systemprompt gleich, und der Modus lässt sich mitten in der Lektion umschalten.
 const LEISE_REGELN = `[Leise-Modus, Regeln bis auf Widerruf:]
 Der Lernende lernt gerade am iPhone, leise und unterwegs: Er kann nicht diktieren und tippt ungern.
-- **Nur Auswahlfragen:** Jede Frage, auch eine Vorhersage, ist eine Auswahlfrage mit genau 4 Optionen. Keine freie Frage. Was du sonst frei fragen würdest (erklären, begründen, rechnen, Code lesen), stellst du als Auswahl: „Welche Begründung trifft zu?“, „Welches Ergebnis kommt heraus?“, „Welche Zeile ist falsch?“, „Was fehlt im Satz?“.
+- **Nur Auswahlfragen:** Jede Frage, auch eine Vorhersage, ist eine Auswahlfrage mit genau 4 Optionen (ab und zu als Mehrfachauswahl). Keine freie Frage. Was du sonst frei fragen würdest (erklären, begründen, rechnen, Code lesen), stellst du als Auswahl: „Welche Begründung trifft zu?“, „Welches Ergebnis kommt heraus?“, „Welche Zeile ist falsch?“, „Was fehlt im Satz?“.
 - **Antworten per Tippen:** Er wählt eine Option und tippt seine Sicherheit an. „Gedanken“ fehlen meist; lies seinen Stand aus Wahl, Sicherheit, Antwortzeit und Stand.
 - **Knöpfe statt Text:** Rückfragen kommen oft als vorgefertigte Knöpfe („Einfacher erklären“, „Noch ein Beispiel“, „Warum ist das so?“, „Ich verstehe die Frage nicht“). Behandle sie wie seine eigene Rückfrage: kurz, gezielt, die offene Frage bleibt offen.
 - **Fürs Handy schreiben:** kurze Absätze, Tabellen höchstens 3 Spalten, Codeblöcke kurz und schmal (höchstens etwa 40 Zeichen je Zeile).
@@ -451,6 +458,22 @@ class Lernen {
         q.offen = false; q.aufgedeckt = q.rolle !== 'vorhersage';
         auftrag = `${kopf}: „Weiß ich nicht“ (kein Rateversuch, eine echte Lücke).${text ? '\nGedanken: ' + text : ''}${zeit}`
           + (q.rolle !== 'vorhersage' ? '\n[Die App hat ihm die richtige Antwort und deine Erklärung gezeigt.]' : '');
+      } else if (!q.frei && q.mehrfach) {
+        const w = mehrfachWahl(x.wahl, q.optionen.length);
+        if (!w.length) return { ok: false, text: 'Erst mindestens eine Option wählen.' };
+        const fehler = mehrfachFehler(w, q.richtig, q.optionen.length);
+        const urteil = fehler === 0 ? 'richtig' : fehler === 1 ? 'teils' : 'falsch';
+        q.antwort = { wahl: w, sicherheit: sicher, text }; q.beantwortet = true; q.offen = false;
+        q.korrekt = urteil === 'richtig'; q.urteil = urteil;
+        const liste = (a) => a.map((k) => `${BUCHSTABE(k)}) „${q.optionen[k]}“`).join(', ');
+        const lage = `gewählt ${liste(w)}; zutreffend sind ${liste(q.richtig)} (${fehler} von ${q.optionen.length} Optionen falsch zugeordnet)`;
+        if (q.rolle !== 'vorhersage') {
+          if (q.rolle === 'pruefung') { s.stat.fragen++; s.stat.punkte += urteil === 'richtig' ? 1 : urteil === 'teils' ? 0.5 : 0; }
+          q.aufgedeckt = true;
+          auftrag = `${kopf}, Mehrfachauswahl: ${lage} → ${urteil.toUpperCase()}.${zusatz}\n[Die App hat ihm das Ergebnis, die zutreffenden Optionen und deine Erklärung schon gezeigt.]`;
+        } else {
+          auftrag = `${kopf}, Mehrfachauswahl: ${lage}; er sieht das noch nicht, lös es auf.${zusatz}`;
+        }
       } else if (!q.frei) {
         const i = Number(x.wahl);
         if (!Number.isInteger(i) || i < 0 || i >= q.optionen.length) return { ok: false, text: 'Erst eine Option wählen.' };
@@ -599,11 +622,13 @@ class Lernen {
       s.schritt = schritt;
       if (text) s.verlauf.push({ von: 'claude', art: 'text', text, schritt, t });
       const optionen = (Array.isArray(x.optionen) ? x.optionen : []).map((o) => String(o).trim()).filter(Boolean).slice(0, 4);
-      const mitWahl = optionen.length >= 2 && Number.isInteger(x.richtig) && x.richtig >= 0 && x.richtig < optionen.length;
+      const richtige = x.mehrfach && optionen.length >= 2 ? mehrfachWahl(x.richtige, optionen.length) : [];
+      const mehrfach = richtige.length > 0 && richtige.length < optionen.length;
+      const mitWahl = mehrfach || (optionen.length >= 2 && Number.isInteger(x.richtig) && x.richtig >= 0 && x.richtig < optionen.length);
       const rolle = ['vorhersage', 'abruf'].includes(x.rolle) ? x.rolle : 'pruefung';
       s.stat.gestellt++; if (rolle === 'vorhersage') s.stat.vorhersagen++;
       s.verlauf.push({ von: 'claude', art: 'frage', nr: s.stat.gestellt, rolle, schritt, frage: String(x.frage).trim(),
-        optionen: mitWahl ? optionen : [], frei: !mitWahl, richtig: mitWahl ? x.richtig : null,
+        optionen: mitWahl ? optionen : [], frei: !mitWahl, richtig: mehrfach ? richtige : mitWahl ? x.richtig : null, ...(mehrfach ? { mehrfach: true } : {}),
         loesung: String(x.loesung || (!mitWahl && optionen[x.richtig]) || '').trim(), erklaerung: String(x.erklaerung || '').trim(),
         offen: true, beantwortet: false, aufgedeckt: false, antwort: null, korrekt: null, t });
       return;

@@ -159,6 +159,11 @@ textarea { font: inherit; color: inherit; }
 .opt.falsch { border-color: var(--bad); background: var(--bad-soft); box-shadow: none; }
 .opt.falsch .b { background: var(--bad); color: #fff; }
 .opt.aus { opacity: .55; box-shadow: none; }
+.mehrfach-hinweis { margin: 12px 0 -6px; font-size: 13.5px; font-weight: 600; color: var(--accent); }
+.optionen.mehrfach .opt .b { border-radius: 5px; outline: 2px solid var(--rule-strong); outline-offset: -2px; }
+.optionen.mehrfach .opt.gew .b, .optionen.mehrfach .opt.richtig .b, .optionen.mehrfach .opt.falsch .b { outline: none; }
+.opt.richtig.fehlt { border-style: dashed; background: transparent; }
+.opt.richtig.fehlt .b { background: transparent; color: var(--ok); outline: 2px dashed var(--ok); outline-offset: -2px; }
 div.opt { cursor: default; }
 .trenner { height: 1px; background: var(--rule); margin: 14px 0 12px; }
 .loesung { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--ok-soft); }
