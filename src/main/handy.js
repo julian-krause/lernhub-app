@@ -19,7 +19,7 @@ const { fileURLToPath } = require('url');
 const SRC = path.join(__dirname, '..');
 const MOBIL = path.join(SRC, 'mobil');
 const UI = path.join(SRC, 'ui');
-const GETEILT = new Set(['md.js', 'bilder.js', 'util.js', 'regeln.js']);   // aus src/ui/js, ohne DOM-Abhängigkeiten zum Mac
+const GETEILT = new Set(['md.js', 'bilder.js', 'zelle.js', 'util.js', 'regeln.js']);   // aus src/ui/js, ohne DOM-Abhängigkeiten zum Mac
 const HTTPS_PORT = 8443;                       // Port im Tailnet (tailscale serve --https=8443)
 const TYPEN = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -70,8 +70,8 @@ function schlank(d) {
 
 class Handy {
   // api: { name: async (body) => wert }, darf(pfad): liegt die Datei im Studienordner?
-  constructor({ ordner, port = 4791, api, darf }) {
-    this.ordner = ordner; this.port = port; this.api = api; this.darf = darf;
+  constructor({ ordner, port = 4791, api, darf, zellen }) {
+    this.ordner = ordner; this.port = port; this.api = api; this.darf = darf; this.zellen = zellen;   // zellen: Grafiken der Python-Zellen
     this.hoerer = new Set();
     this.server = null; this.laeuft = false; this.fehler = null;
     this.ts = { adresse: null, freigegeben: false, fehler: null, um: 0 };
@@ -210,6 +210,14 @@ class Handy {
       const f = path.normalize(p.slice(6));
       if (!this.darf(f) || !TYPEN[path.extname(f).toLowerCase()]) { res.writeHead(403); return res.end(); }
       return this.datei(res, f, { cache: 'private, max-age=300' });
+    }
+
+    // ---- Grafiken der Python-Zellen (src/main/python.js): /zellen/<32 hex>.png
+    if (p.startsWith('/zellen/')) {
+      if (!this.echt(req, u)) { res.writeHead(401, { 'Content-Type': TYPEN['.txt'] }); return res.end('Nicht freigegeben'); }
+      const name = p.slice(8);
+      if (!this.zellen || !/^[0-9a-f]{32}\.png$/.test(name)) { res.writeHead(404); return res.end(); }
+      return this.datei(res, path.join(this.zellen, name), { cache: 'private, max-age=86400' });
     }
 
     // ---- App

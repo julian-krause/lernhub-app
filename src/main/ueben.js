@@ -20,6 +20,7 @@ const path = require('path');
 const P = require('./pfade');
 const B = require('./bruecke');
 const { KATALOG } = require('./bausteine');
+const Py = require('./python');
 
 const MODELL = process.env.LERNHUB_UEBEN_MODELL || 'opus';
 const EFFORT = process.env.LERNHUB_UEBEN_EFFORT || 'medium';
@@ -90,6 +91,8 @@ Du antwortest IMMER im JSON-Schema, eine Antwort je Zug.
 - **Material:** Bash nur für python3 ${P.SCRIPTS}/ueben.py "${s.ws}" (Übersicht, Reihenfolge) und python3 ${P.SCRIPTS}/ueben.py "${s.ws}" --thema <Thema> (Stoff aus den erledigten Lektionen). Lektionsdateien darfst du lesen (Read). Wenn dir eine Tatsache für Aufgabe oder Musterlösung unsicher ist, prüf sie im Stoff, bevor du stellst. Ergebnisse trägt die App selbst ein: --log rufst du nie auf.
 
 ${KATALOG}
+
+${Py.REGELN}
 
 ${regeln ? '## Kursregeln (aus kurs-tutor UEBEN.md)\n\n' + regeln + '\n\n' : ''}## Doktrin (LearnHarness „Üben“)
 
@@ -278,11 +281,12 @@ class Ueben {
   }
 
   zug(s, auftrag) {
+    if (s.zellenRueck) { auftrag = s.zellenRueck + auftrag; s.zellenRueck = ''; }      // Ausgabe der Python-Zellen vom letzten Zug
     s.zustand = 'denkt'; s.fehler = null; s.letzterAuftrag = auftrag; s.seit = Date.now();
     this.melden(s);
     const args = ['-p', '--model', MODELL, '--effort', EFFORT, '--output-format', 'json',
       '--json-schema', JSON.stringify(SCHEMA), '--setting-sources', '', '--strict-mcp-config',
-      '--permission-mode', 'dontAsk', '--add-dir', s.ws,
+      '--permission-mode', 'dontAsk', '--add-dir', Py.bilder(), '--add-dir', s.ws,
       '--allowedTools', 'Read', 'Glob', 'Grep', `Bash(python3 ${P.SCRIPTS}/ueben.py *)`, `Bash(/usr/bin/python3 ${P.SCRIPTS}/ueben.py *)`,
       '--disallowedTools', 'Write', 'Edit', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Agent', 'Task'];
     if (s.gestartet) args.push('--resume', s.sessionId);
@@ -312,6 +316,9 @@ class Ueben {
         s.zeitUm = false;
         return this.melden(s);
       }
+      // Python-Zellen ausführen, bevor die Nachricht erscheint; Claude bekommt die Ausgabe mit dem nächsten Zug
+      try { const r = await Py.zellenIn(x, ['text', 'aufgabe', 'urteil', 'musterloesung'], { cwd: path.dirname(s.ws) }); if (r) s.zellenRueck = (s.zellenRueck || '') + r; } catch (e) { console.error('Python-Zellen:', e); }
+      if (s.zustand === 'beendet') return;
       try { await this.verarbeiten(s, x); } catch (e) { console.error(e); }
       s.zustand = 'bereit';
       this.melden(s);

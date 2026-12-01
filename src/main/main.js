@@ -23,6 +23,7 @@ const { Lernen } = require('./lernen');
 const { Sync } = require('./sync');
 const { Sprechstunde } = require('./sprechstunde');
 const { Handy, schlank } = require('./handy');
+const Py = require('./python');
 
 const UI = path.join(__dirname, '..', 'ui');
 
@@ -196,6 +197,9 @@ function wachHalten(an) {
 }
 function modiBereit() {
   const ordner = (n) => path.join(app.getPath('userData'), n);
+  // Python-Zellen in Claudes Antworten: Grafiken in userData/zellen; die Umgebung beim ersten Start anlegen (uv)
+  Py.konfigurieren({ bilder: ordner('zellen') });
+  if (!process.env.LERNHUB_TEST) Py.einrichten();
   // beiEnde: ueben.py hat Fälligkeiten geändert → Kursdaten neu laden
   ueb = new Ueben({ ordner: ordner('ueben'), beiStand: (s) => an('ueben', s), beiEnde: () => geaendert() });
   // beiErledigt: Lektion ist in der Roadmap eingetragen → Kursdaten neu laden
@@ -386,7 +390,7 @@ function handyStarten() {
   // Im Test nur mit eigenem Port (tests/handy.test.mjs), damit er nie mit der installierten App kollidiert
   if (process.env.LERNHUB_TEST && !process.env.LERNHUB_HANDY_PORT) return;
   if (process.env.LERNHUB_HANDY === '0') return;
-  handy = new Handy({ ordner: app.getPath('userData'), port: +process.env.LERNHUB_HANDY_PORT || 4791, api: handyApi(), darf: (p) => P.unterRoot(p) });
+  handy = new Handy({ ordner: app.getPath('userData'), port: +process.env.LERNHUB_HANDY_PORT || 4791, api: handyApi(), darf: (p) => P.unterRoot(p), zellen: path.join(app.getPath('userData'), 'zellen') });
   handy.start();
 }
 
@@ -454,6 +458,9 @@ app.setName('Lernhub');
 app.whenReady().then(async () => {
   protocol.handle('app', (req) => {
     const u = new URL(req.url);
+    // Grafiken der Python-Zellen: app://ui/zellen/<32 hex>.png → userData/zellen
+    const zg = u.hostname === 'ui' && u.pathname.match(/^\/zellen\/([0-9a-f]{32}\.png)$/);
+    if (zg) return net.fetch(pathToFileURL(path.join(app.getPath('userData'), 'zellen', zg[1])).href);
     const p = path.normalize(path.join(UI, decodeURIComponent(u.pathname)));
     if (u.hostname !== 'ui' || !p.startsWith(UI + path.sep)) return new Response('', { status: 404 });
     return net.fetch(pathToFileURL(p).href);

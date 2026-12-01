@@ -579,6 +579,26 @@ button.lrn-opt:hover { background: var(--surface-hover); }
 .bs-f-erg { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 12px; border-radius: 8px; background: var(--ok-soft); color: var(--ok); }
 .bs-f-erg b { font: 700 16px var(--display); font-variant-numeric: tabular-nums; }
 /* rechnung */
+/* Python-Zelle (zelle.js): Code einklappbar, darunter die Ausgabe wie im Notebook. Einzeilig, damit das iPhone sie über /bs.css bekommt. */
+.bs-zelle { margin: 12px 0; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); overflow: hidden; user-select: text; }
+.bs-z-code > summary { display: flex; align-items: center; gap: 8px; padding: 7px 12px; font: 600 11.5px/1.2 var(--sans); color: var(--muted); cursor: pointer; list-style: none; background: var(--surface-2); border-bottom: 1px solid var(--rule); }
+.bs-z-code > summary::-webkit-details-marker { display: none; }
+.bs-z-code:not([open]) > summary { border-bottom: 0; }
+.bs-z-py { color: var(--c1); letter-spacing: .02em; }
+.bs-z-st { margin-left: auto; font-weight: 500; }
+.bs-z-ok { color: var(--ok); }
+.bs-z-bad { color: var(--bad); }
+.bs-z-code pre { margin: 0; padding: 10px 12px; font: 12.5px/1.55 var(--mono); white-space: pre; overflow-x: auto; }
+.bs-z-aus { border-top: 1px solid var(--rule); padding: 8px 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+.bs-z-text { margin: 0; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.bs-z-fehler { color: var(--bad); background: var(--bad-soft); border-radius: 8px; padding: 8px 10px; }
+.bs-z-tabwrap { overflow-x: auto; }
+.bs-z-tab { border-collapse: collapse; font: 12px/1.4 var(--mono); font-variant-numeric: tabular-nums; }
+.bs-z-tab th, .bs-z-tab td { padding: 4px 10px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; }
+.bs-z-tab tr:first-child th { border-bottom: 1px solid var(--rule-strong); font-weight: 600; }
+.bs-z-tab th:first-child { text-align: left; color: var(--muted); font-weight: 500; }
+.bs-z-form { font-size: 11.5px; color: var(--muted); }
+.bs-z-bild { display: block; width: 100%; max-width: 520px; height: auto; border-radius: 8px; background: #fff; }
 .bs-rechnung { display: grid; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); overflow: hidden; font-variant-numeric: tabular-nums; }
 .bs-rechnung > span { padding: 8px 12px; border-bottom: 1px solid var(--rule); margin-bottom: -1px; min-width: 0; }
 .bs-r-kopf { font: 650 13px var(--display); color: var(--bc); background: color-mix(in srgb, var(--bc) 12%, var(--bg)); }

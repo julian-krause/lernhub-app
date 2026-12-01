@@ -1,8 +1,10 @@
 // Markdown (klein): Absätze, Listen, Code, **fett**, ~~durchgestrichen~~, einfache Tabellen und Bausteine.
 // Ein Codeblock, dessen Sprache ein Bausteinname ist (```kette, ```vergleich …), wird gezeichnet (bilder.js);
-// jeder andere Codeblock bleibt Code. Ohne DOM, damit tests/bilder.test.mjs ihn direkt prüfen kann.
+// ```zelle ist Python, das die App ausgeführt hat (zelle.js, src/main/python.js); jeder andere Codeblock bleibt Code.
+// Ohne DOM, damit tests/bilder.test.mjs ihn direkt prüfen kann.
 import { esc } from './util.js';
 import { BAUSTEINE, baustein, rueckfall } from './bilder.js';
+import { zelle } from './zelle.js';
 
 // Code-Spans zuerst herauslösen, damit Sternchen darin (*.md) unangetastet bleiben; keine Kursivschrift
 export const inline = (z) => String(z).split(/(`[^`]+`)/).map((x, j) => (j % 2 ? `<code>${esc(x.slice(1, -1))}</code>`
@@ -14,6 +16,7 @@ export function md(t) {
     if (i % 2) {
       const sprache = (p.match(/^[ \t]*([\w+-]*)[ \t]*\n/) || [])[1] || '';
       const code = p.replace(/^[ \t]*[\w+-]*[ \t]*\n/, '').replace(/\n$/, '');
+      if (sprache.toLowerCase() === 'zelle') return zelle(code);
       if (Object.hasOwn(BAUSTEINE, sprache.toLowerCase())) return baustein(sprache, code, inline) || rueckfall(code, inline);
       return `<pre class="ueb-code">${esc(code)}</pre>`;
     }

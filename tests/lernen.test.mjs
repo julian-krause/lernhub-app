@@ -94,10 +94,21 @@ try {
   check(/\[Stand: 0 von 1 Prüffragen richtig\]/.test(z2), 'Claude bekommt den laufenden Stand (für die Schwierigkeit)');
   check(/Vorhersage/.test(await text('.lrn-frage[data-frage="2"] .ueb-eyebrow')), 'zweite Frage ist eine Vorhersage');
   check(/Antwortzeit: \d+ s/.test(z2) && !(await win.$('[data-lrn="einfacher"]')), 'Claude bekommt die Antwortzeit, Hilfe-Knöpfe gibt es nicht');
+  // Python-Zelle (src/main/python.js): ausgeführt, bevor die Nachricht erscheint, mit Text, Tabelle und Grafik
+  const zelle = await win.$eval('.lrn-text .bs-zelle', (z) => ({ st: z.querySelector('.bs-z-st').textContent, text: z.querySelector('.bs-z-text')?.textContent || '',
+    zeilen: z.querySelectorAll('.bs-z-tab tr').length, code: z.querySelector('.bs-z-code pre').textContent })).catch(() => null);
+  check(!!zelle && /ausgeführt/.test(zelle.st) && /Objekte: 4/.test(zelle.text) && zelle.zeilen === 4 && /import pandas/.test(zelle.code) && !/#@lauf/.test(zelle.code),
+    'Python-Zelle: Code, print-Ausgabe und DataFrame als Tabelle im Verlauf' + (zelle ? '' : ' (keine Zelle)'));
+  const grafik = await win.waitForFunction(() => { const i = document.querySelector('.lrn-text .bs-z-bild'); return i && i.complete && i.naturalWidth > 100; }, null, { timeout: 5000 }).then(() => true).catch(() => false);
+  check(grafik, 'Python-Zelle: matplotlib-Grafik lädt über app://ui/zellen/');
+  await win.evaluate(() => document.querySelector('.lrn-text .bs-zelle').scrollIntoView({ block: 'center' }));
+  await bild('1c-zelle');
   await win.click('.lrn-frage[data-frage="2"] [data-lrn-opt="0"]');
   await win.click('[data-lrn="senden"]');
   await win.waitForSelector('.lrn-frage[data-frage="3"].offen', { timeout: 15000 });
   check(/traf zu/.test(await text('.lrn-frage[data-frage="2"] .chip')), 'Vorhersage wird erst mit Claudes Auflösung aufgedeckt');
+  const z3 = zuege().find((z) => /Antwort auf Frage 2 /.test(z.ein)).ein;
+  check(/^\[Python-Ausgabe deiner Zellen/.test(z3) && /Objekte: 4/.test(z3) && /\[Tabelle 3 × 2\]/.test(z3) && /\[Grafik: .*\.png\]/.test(z3), 'Claude bekommt die echte Ausgabe der Zelle mit der nächsten Nachricht');
 
   check(!(await win.content()).includes('GEHEIM-LSG'), 'freie Frage: Lösung verborgen');
   await win.fill('#lrn-text', '42, weil zwei Blobs');

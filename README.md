@@ -126,6 +126,16 @@ Lernhub macht aus Lernen und Wiederholen ein Spiel, ohne am Unterricht etwas zu 
 - *Erinnerungen:* Mitteilung, wenn heute ein Lernblock aus dem Kalender beginnt (nur Uhrzeit), und abends ab 19 Uhr, wenn die Wochenserie knapp wird (im Test aus).
 - Einmal zur Begrüßung zeigt Lernhub den Stand aus dem bisherigen Verlauf. Maskottchen ist eine Flamme mit Gesicht (froh, müde, jubelnd). Töne sind leise WebAudio-Oszillatoren; unter „Bewegung reduzieren“ bewegt sich nichts.
 
+## Python-Zellen (Code ausführen in Lernen und Wiederholen)
+
+Claude kann in seinen Antworten Python ausführen lassen, etwa für Data Science, Statistik oder eigene Visualisierungen. Es schreibt dafür einen Codeblock ```` ```zelle ````. Lernhub führt ihn aus, sobald der Zug da ist, und zeigt ihn wie eine Notebook-Zelle: Code (einklappbar), dann die Ausgabe von `print`, `display(…)` und dem letzten Ausdruck (DataFrame und Series als Tabelle, bis 20 Zeilen) und matplotlib- bzw. seaborn-Grafiken. Ein ```` ```python ```` bleibt reiner Code zum Lesen.
+
+- **Claude bekommt die echte Ausgabe** mit deiner nächsten Nachricht (`[Python-Ausgabe deiner Zellen …]`) und stellt richtig, falls sein Text etwas anderes behauptet hat. Grafiken kann es sich mit Read ansehen. Fehler zeigt die Zelle rot mit Traceback.
+- **Umgebung:** `~/Library/Application Support/Lernhub/python` (Python 3.12 mit numpy, pandas, matplotlib, seaborn, scipy, statsmodels, scikit-learn). Lernhub legt sie beim ersten Start mit `uv` an (sonst mit venv und pip), anderer Ort über `LERNHUB_PYTHON_UMGEBUNG`.
+- **Sandbox** (`sandbox-exec`): kein Netz, lesen nur Python, Kursordner und Systemdateien, schreiben nur in einen Arbeitsordner, der danach gelöscht wird. Arbeitsordner ist der Kursordner, Kursdaten liest Claude also relativ (`pd.read_csv("Übungen/…")`). Höchstens 3 Zellen je Nachricht, 30 s Laufzeit; die Zellen einer Nachricht teilen sich die Variablen.
+- **Ablage:** Das Ergebnis steht in der ersten Zeile des Blocks (`#@lauf:<base64-JSON>`), so zeichnen Mac und iPhone die Zelle aus dem gespeicherten Verlauf. Grafiken liegen in `userData/zellen` (Mac `app://ui/zellen/…`, iPhone `/zellen/…`), nach 45 Tagen gelöscht.
+- **Code:** `src/main/python.js` (Ausführen, Sandbox, Rückmeldung, Prompt-Regeln), `src/main/zelle.py` (Läufer im Notebook-Stil), `src/ui/js/zelle.js` (Zeichnen). Test: `node tests/zelle.test.mjs`, dazu eine Zelle in `tests/lernen.test.mjs`.
+
 ## iPhone und Leise-Modus
 
 Einrichten: Einstellungen → **iPhone** → „Im Tailnet freigeben“ → „Link kopieren“ → am iPhone in Safari öffnen → „Zum Home-Bildschirm“. Claude läuft weiter auf dem Mac (Lernhub muss offen sein), das iPhone ist eine zweite Oberfläche für dieselben Sitzungen.
@@ -193,6 +203,7 @@ Welches Semester und welchen Kurs die Tests kopieren, steht in `tests/lokal.json
 
 ```bash
 npm test                         # alle:
+node tests/zelle.test.mjs        #   Python-Zellen: Ausführen, Sandbox (kein Netz, kein Home), Tabelle, Grafik, Fehler, Rückmeldung an Claude
 node tests/spiel.test.mjs        #   Spielregeln: XP, Level, Lerntage, Wochenserie, Quests, Abzeichen (ohne Electron)
 node tests/e2e.mjs               #   Übersicht: Begrüßung, Spielkarte, Leiste, Quests, Karten, Kursseite, Pfad, Liste, Lücken, Lerntag, Profil, Einstellungen, Suche, „Los“, Fokus-Modus
 node tests/lernen.test.mjs       #   Lernen: Gespräch, Bewertung, XP und Combo, Rückschau, Eintragen, Feier, spiel.json, Merkblatt, Record, nächste Lektion

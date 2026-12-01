@@ -25,6 +25,7 @@ const path = require('path');
 const P = require('./pfade');
 const B = require('./bruecke');
 const { KATALOG } = require('./bausteine');
+const Py = require('./python');
 
 const MODELL = process.env.LERNHUB_LERNEN_MODELL || 'opus';
 const EFFORT = process.env.LERNHUB_LERNEN_EFFORT || 'medium';
@@ -95,7 +96,7 @@ const ROLLE = { pruefung: 'Prüffrage', abruf: 'Aufwärmfrage, zählt nicht', vo
 
 // Fingerabdruck der Regeln (Bausteine und LERNEN.md). Claude speichert den System-Prompt mit der Sitzung; eine
 // vorbereitete Lektion (Unendlich-Modus) mit älteren Regeln wird deshalb nicht übernommen, sondern neu angelegt.
-function regelstand() { return crypto.createHash('sha1').update(KATALOG + '\n' + lies(REGELN)).digest('hex').slice(0, 12); }
+function regelstand() { return crypto.createHash('sha1').update(KATALOG + '\n' + Py.REGELN + '\n' + lies(REGELN)).digest('hex').slice(0, 12); }
 
 function systemPrompt(s) {
   const regeln = lies(REGELN);
@@ -120,6 +121,8 @@ Du antwortest IMMER im JSON-Schema, eine Antwort je Zug.
 - **Material:** Der Sitzungskontext enthält den Text genau der Seiten dieser Lektion. Dateien im Kursordner darfst du lesen (Read, Glob, Grep), etwa eine Bild-Seite einer PDF. Du schreibst nichts und rufst keine Skripte auf: Eintragen, Merkblatt und Learning Record macht die App.
 
 ${KATALOG}
+
+${Py.REGELN}
 
 ${regeln ? '## Regeln für den Unterricht (kurs-tutor LERNEN.md)\n\n' + regeln : ''}${s.stromRegeln ? '\n\n' + stromRegeln(s) : ''}`;
 }
@@ -554,11 +557,12 @@ class Lernen {
 
   // ---------------------------------------------------------------- Ein Zug
   zug(s, auftrag) {
+    if (s.zellenRueck) { auftrag = s.zellenRueck + auftrag; s.zellenRueck = ''; }      // Ausgabe der Python-Zellen vom letzten Zug
     s.zustand = 'denkt'; s.fehler = null; s.letzterAuftrag = auftrag; s.seit = Date.now();
     this.melden(s);
     const args = ['-p', '--model', MODELL, '--effort', EFFORT, '--output-format', 'json',
       '--json-schema', JSON.stringify(SCHEMA), '--setting-sources', '', '--strict-mcp-config',
-      '--permission-mode', 'dontAsk', '--add-dir', path.dirname(s.ws),
+      '--permission-mode', 'dontAsk', '--add-dir', Py.bilder(), '--add-dir', path.dirname(s.ws),
       '--allowedTools', 'Read', 'Glob', 'Grep',
       '--disallowedTools', 'Bash', 'Write', 'Edit', 'NotebookEdit', 'WebFetch', 'WebSearch', 'Agent', 'Task'];
     if (s.gestartet) args.push('--resume', s.sessionId);
@@ -575,7 +579,7 @@ class Lernen {
     kind.stdout.on('data', (b) => { out += b; });
     kind.stderr.on('data', (b) => { err = (err + b).slice(-2000); });
     kind.on('error', (e) => { err = e.message; });
-    kind.on('close', (code) => {
+    kind.on('close', async (code) => {
       clearTimeout(timer);
       this.kinder.delete(s.id);
       if (s.zustand === 'beendet') return;
@@ -588,6 +592,9 @@ class Lernen {
         s.zeitUm = false;
         return this.melden(s);
       }
+      // Python-Zellen ausführen, bevor die Nachricht erscheint; Claude bekommt die Ausgabe mit dem nächsten Zug
+      try { const r = await Py.zellenIn(x, ['text', 'frage', 'erklaerung'], { cwd: path.dirname(s.ws) }); if (r) s.zellenRueck = (s.zellenRueck || '') + r; } catch (e) { console.error('Python-Zellen:', e); }
+      if (s.zustand === 'beendet') return;
       try { this.verarbeiten(s, x); } catch (e) { console.error(e); }
       s.zustand = 'bereit';
       // Unendlich-Modus: Mit dem abschluss geht es sofort weiter, eingetragen wird im Hintergrund
