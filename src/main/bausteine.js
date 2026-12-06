@@ -94,4 +94,7 @@ Die App zeichnet Strukturen und Rechnungen selbst als saubere Grafik. Du schreib
 
 ${Object.keys(BEISPIELE).map((k) => `- **${k}**: ${WOFUER[k]}\n\`\`\`${k}\n${BEISPIELE[k]}\n\`\`\``).join('\n')}`;
 
-module.exports = { KATALOG, BEISPIELE };
+// Formel-Regel für Lernen und Wiederholen; die App setzt $…$ mit KaTeX (ui/js/md.js)
+const LATEX = `Formeln in LaTeX: im Satz $x_{(1)}$, abgesetzt auf eigener Zeile $$x_{p} = c_{j-1} + \\frac{p - F(c_{j-1})}{F(c_j) - F(c_{j-1})} \\cdot (c_j - c_{j-1})$$. Dezimalkomma als {,} (0{,}25). Brüche außerhalb von $$…$$ mit \\dfrac, damit sie lesbar groß bleiben. Jedes Formelzeichen, jeder Index und jeder Bruch steht in $…$, auch in Fragen, Optionen, Tabellen und rechnung-Zellen; dort das Ergebnis außerhalb der Formel ($6428 - 3103$ = 3325 €). Kein | in Formeln (Betrag mit \\lvert x \\rvert), kein $ als Währungszeichen.`;
+
+module.exports = { KATALOG, BEISPIELE, LATEX };

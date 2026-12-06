@@ -24,7 +24,7 @@ const fs = require('fs');
 const path = require('path');
 const P = require('./pfade');
 const B = require('./bruecke');
-const { KATALOG } = require('./bausteine');
+const { KATALOG, LATEX } = require('./bausteine');
 const Py = require('./python');
 
 const MODELL = process.env.LERNHUB_LERNEN_MODELL || 'opus';
@@ -117,7 +117,7 @@ Du antwortest IMMER im JSON-Schema, eine Antwort je Zug.
 - **Lektionsuhr:** ${s.stromRegeln ? 'Im Unendlich-Modus endet jede seiner Nachrichten mit „[Unendlich-Modus]“ statt mit einer Uhr.' : `Jede seiner Nachrichten endet mit „[Lektionsuhr: x von ${s.budget} Min.]“.`}
 - **Antwortzeit:** Zu jeder Antwort steht, wie lange er von der Frage bis zum Absenden gebraucht hat. Zusammen mit seinen Gedanken, der Sicherheit und dem Stand liest du daraus selbst, welche Hilfe er braucht (Regeln unten, „Selbst erkennen, was er braucht“). Es gibt keine Hilfe-Knöpfe, und du fragst nicht nach, ob er Hilfe will.
 - **Stand:** Seine Nachrichten tragen „[Stand: x von y Prüffragen richtig]“. Richte die Schwierigkeit danach aus (Regeln unten).
-- **Formatierung** in text, frage, optionen, loesung, erklaerung und kern: schlichtes Markdown (**fett**, \`code\`, Codeblöcke mit \`\`\` nur für Programmcode, Befehle und Ausgaben, Rechnungen im Baustein rechnung, Listen mit "- ", einfache Tabellen mit | und einer Trennzeile), keine Überschriften, keine LaTeX-Formeln (die App rendert sie nicht; Formeln als Text wie a² + b², x̄ = Σxᵢ / n). Bausteine (Abschnitt unten) nur in text und erklaerung, nie in optionen oder kern. Einzige Ausnahme: Die rechnung darf auch in frage und loesung stehen, etwa als Lückenrechnung mit „?“ an der gesuchten Stelle.
+- **Formatierung** in text, frage, optionen, loesung, erklaerung und kern: schlichtes Markdown (**fett**, \`code\`, Codeblöcke mit \`\`\` nur für Programmcode, Befehle und Ausgaben, Rechnungen im Baustein rechnung, Listen mit "- ", einfache Tabellen mit | und einer Trennzeile), keine Überschriften, ${LATEX} Bausteine (Abschnitt unten) nur in text und erklaerung, nie in optionen oder kern. Einzige Ausnahme: Die rechnung darf auch in frage und loesung stehen, etwa als Lückenrechnung mit „?“ an der gesuchten Stelle.
 - **Material:** Der Sitzungskontext enthält den Text genau der Seiten dieser Lektion. Dateien im Kursordner darfst du lesen (Read, Glob, Grep), etwa eine Bild-Seite einer PDF. Du schreibst nichts und rufst keine Skripte auf: Eintragen, Merkblatt und Learning Record macht die App.
 
 ${KATALOG}
@@ -557,6 +557,8 @@ class Lernen {
 
   // ---------------------------------------------------------------- Ein Zug
   zug(s, auftrag) {
+    if (s.gestartet && !s.latex) auftrag = `[Neue Regel der App, gilt ab sofort statt „keine LaTeX-Formeln“: ${LATEX}]\n\n` + auftrag;   // Sitzungen von vor dem 06.12.2026
+    s.latex = true;
     if (s.zellenRueck) { auftrag = s.zellenRueck + auftrag; s.zellenRueck = ''; }      // Ausgabe der Python-Zellen vom letzten Zug
     s.zustand = 'denkt'; s.fehler = null; s.letzterAuftrag = auftrag; s.seit = Date.now();
     this.melden(s);

@@ -25,7 +25,7 @@ const TYPEN = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.webp': 'image/webp',
-  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8',
+  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2',
 };
 const TAILSCALE = ['/usr/local/bin/tailscale', '/opt/homebrew/bin/tailscale', '/Applications/Tailscale.app/Contents/MacOS/Tailscale']
   .find((p) => { try { fs.accessSync(p, fs.constants.X_OK); return true; } catch { return false; } }) || null;
@@ -229,6 +229,7 @@ class Handy {
     const sicherIn = (basis, rel) => { const f = path.normalize(path.join(basis, rel)); return f.startsWith(basis + path.sep) ? f : null; };
     if (p.startsWith('/m/')) { const f = sicherIn(MOBIL, p.slice(3)); return f ? this.datei(res, f) : this.json(res, 404, null); }
     if (p.startsWith('/js/') && GETEILT.has(p.slice(4))) return this.datei(res, path.join(UI, 'js', p.slice(4)));
+    if (p.startsWith('/vendor/katex/')) { const f = sicherIn(path.join(UI, 'vendor', 'katex'), p.slice(14)); return f ? this.datei(res, f, { cache: 'max-age=86400' }) : this.json(res, 404, null); }
     if (p.startsWith('/klaenge/') && /^[a-z]+\.wav$/.test(p.slice(9))) return this.datei(res, path.join(UI, 'klaenge', p.slice(9)), { cache: 'max-age=86400' });
     res.writeHead(404, { 'Content-Type': TYPEN['.txt'] });
     res.end('Nicht gefunden');

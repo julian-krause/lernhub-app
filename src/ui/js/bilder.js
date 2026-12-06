@@ -356,7 +356,8 @@ function rechnung(z, inl) {
   const n = kopf ? kopf.length : Math.max(...zeilen.map((r) => r.werte.length));
   if (!zeilen.length || zeilen.length > 14 || n < 1 || n > 6 || zeilen.some((r) => r.werte.length > n)) return null;
   const zelle = (x) => {
-    const i = x.lastIndexOf(' = ');
+    let i = x.lastIndexOf(' = ');
+    while (i > 0 && (x.slice(0, i).split('$').length - 1) % 2) i = x.lastIndexOf(' = ', i - 1);   // „=“ in einer Formel trennt nicht
     return i > 0 ? `${inl(x.slice(0, i))} = <b>${inl(x.slice(i + 3))}</b>` : inl(x);
   };
   const breit = n > 1 ? `style="grid-column:span ${n}"` : '';
