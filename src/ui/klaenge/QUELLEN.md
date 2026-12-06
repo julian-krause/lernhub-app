@@ -1,5 +1,7 @@
 # Klänge
 
+Seit 06.12.2026 dieselben Töne wie TutorPro (`~/Projekte/TutorPro/public/sounds/*.ogg`), umgewandelt nach WAV mono 44,1 kHz, Spitze −1 dBFS, mit TutorPros Einstieg (richtig ab 70 ms, serie ab 30 ms): auswahl ← select, richtig ← correct, serie ← streak, falsch ← retry, geschafft und feier ← complete. Die alten Kalimba-Klänge stehen in der Git-Historie (vor diesem Commit); die Tabelle unten beschreibt sie.
+
 Echte Aufnahmen statt Oszillator-Pieptöne. Alle Quellen stehen unter **CC0** (gemeinfrei), gefunden über Openverse.
 Alle Dateien: WAV, mono, 44,1 kHz, Spitze −1 dBFS. Die Lautstärke regelt `KLAENGE` in `ui/js/effekte.js`.
 
