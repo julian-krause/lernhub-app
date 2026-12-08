@@ -278,7 +278,7 @@ function ipc() {
   ipcMain.handle('lernen:stand', mitKurs(lernStand, null));
   ipcMain.handle('lernen:starten', mitKurs((c, x) => lern.starten(c, daten.semester.path, { unendlich: !!(x && x.unendlich), fortsetzen: !!(x && x.fortsetzen) })));
   ipcMain.handle('lernen:nachtragen', (_e, id) => lern.nachtragen(String(id || '')));
-  ipcMain.handle('lernen:vorbereiten', mitKurs((c) => lern.vorbereiten(c, daten.semester.path)));
+  ipcMain.handle('lernen:vorbereiten', mitKurs((c, x) => lern.vorbereiten(c, daten.semester.path, { einzeln: !!(x && x.einzeln) })));
   ipcMain.handle('lernen:senden', mitKurs((c, x) => lern.senden(c.ws, x.art, { ...(x.x || {}), leise: false })));
   ipcMain.handle('lernen:nochmal', mitKurs((c) => lern.nochmal(c.ws)));
   ipcMain.handle('lernen:beenden', mitKurs((c) => lern.beenden(c.ws)));

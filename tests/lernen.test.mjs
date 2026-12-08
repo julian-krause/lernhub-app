@@ -175,9 +175,19 @@ try {
   await win.evaluate((s) => window.__lernhubTest.nav({ name: 'lernen', slug: s }), SLUG);
   await win.waitForSelector('[data-lrn="naechste"]');
   check(/Nächste Lektion →/.test(await text('[data-lrn="naechste"]')) && (await win.$('[data-lrn="ansehen"]')) !== null, 'nach dem Eintragen: „Rückgängig“, „Merkblatt“ und „Nächste Lektion →“');
+  const vorPause = zuege().length;
   await win.click('[data-lrn="naechste"]');
+  // Pomodoro: erst die Pause (5 Min. ab dem Abschluss), bildschirmfüllend, die Lektion lädt darunter vor
+  await win.waitForSelector('.pause');
+  if (BILDER) { await new Promise((r) => setTimeout(r, 500)); await bild('4-pause'); }
+  check(/^[45]:\d\d$/.test(await text('.pause-uhr')) && (await text('.pause')).includes(ID2), `„Nächste Lektion →“ zeigt die Pause (${await text('.pause-uhr')}) mit ${ID2} als Nächstes`);
+  await warte(() => zuege().slice(vorPause).some((z) => z.args.includes('--session-id')), { text: 'Lektion lädt in der Pause vor' });
+  check(true, 'in der Pause läuft der erste Zug der nächsten Lektion schon');
+  await win.keyboard.press('1');
+  check((await win.$('.pause')) !== null && !(await text('.head .chip')).includes(ID2), 'in der Pause gehen Tasten nicht an die Lektion, sie ist noch nicht gestartet');
+  await win.click('[data-pause="los"]');
   await warte(async () => (await text('.head .chip')).includes(ID2), { text: 'nächste Lektion gestartet' });
-  check(true, `„Nächste Lektion →“ startet ${ID2}`);
+  check(!(await win.$('.pause')) && zuege().slice(vorPause).filter((z) => z.args.includes('--session-id')).length === 1, `„Jetzt starten“ übernimmt die vorgeladene ${ID2}, ohne sie neu anzulegen`);
   await win.waitForSelector('.lrn-frage.offen', { timeout: 20000 });
   await win.click('[data-lrn="verwerfen"]');
   await win.click('.sheet [data-v="1"]');

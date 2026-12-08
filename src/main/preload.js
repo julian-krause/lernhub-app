@@ -22,7 +22,7 @@ contextBridge.exposeInMainWorld('lernhub', {
   lernenUebersicht: () => ipcRenderer.invoke('lernen:uebersicht'),
   lernenStand: (key) => ipcRenderer.invoke('lernen:stand', key),
   lernenStarten: (key, opt) => ipcRenderer.invoke('lernen:starten', opt ? { key, ...opt } : key),
-  lernenVorbereiten: (key) => ipcRenderer.invoke('lernen:vorbereiten', key),
+  lernenVorbereiten: (key, opt) => ipcRenderer.invoke('lernen:vorbereiten', opt ? { key, ...opt } : key),
   lernenNachtragen: (id) => ipcRenderer.invoke('lernen:nachtragen', id),
   lernenSenden: (key, art, x) => ipcRenderer.invoke('lernen:senden', { key, art, x }),
   lernenNochmal: (key) => ipcRenderer.invoke('lernen:nochmal', key),

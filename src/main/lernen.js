@@ -349,8 +349,9 @@ class Lernen {
 
   // ---------------------------------------------------------------- Unendlich-Modus: die nächste Lektion vorbereiten
   // Legt für den Kurs die Lektion nach der laufenden an und lässt ihren ersten Zug (Material lesen, Plan, Schritt 1)
-  // im Hintergrund laufen. Ihre Uhr läuft erst, wenn „starten“ sie übernimmt.
-  async vorbereiten(c, sem) {
+  // im Hintergrund laufen. Ihre Uhr läuft erst, wenn „starten“ sie übernimmt. einzeln: für die Pause zwischen zwei
+  // Lektionen (Pomodoro), dann mit Zeitbudget statt der Regeln des Unendlich-Modus.
+  async vorbereiten(c, sem, { einzeln = false } = {}) {
     if (!P.CLAUDE || (process.env.LERNHUB_TEST && !process.env.LERNHUB_CLAUDE)) return { ok: false, text: 'claude nicht verfügbar.' };
     if (!P.unterRoot(c.ws)) return { ok: false, text: 'Lernbereich liegt nicht im Studienordner.' };
     const ws = P.nfc(c.ws);
@@ -359,8 +360,8 @@ class Lernen {
     const v = this.vorab.get(ws);
     if (v && v.lektion.id === l.id && v.regelstand === regelstand()) return { ok: true, id: v.id, schon: true };
     if (v) this.vorabVerwerfen(ws);
-    const s = this.neu(c, sem, l, { unendlich: true, vorab: true });
-    s.vorher = this.stromVorher();
+    const s = this.neu(c, sem, l, { unendlich: !einzeln, vorab: true });
+    if (!einzeln) s.vorher = this.stromVorher();
     this.vorab.set(ws, s);
     this.melden(s);
     this.erster(s);

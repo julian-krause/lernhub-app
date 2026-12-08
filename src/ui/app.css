@@ -1110,3 +1110,12 @@ button.kk-modus:hover .kk-go:not(.los) { background: var(--surface-hover); }
 .strom-ende-liste .sp { flex: 1; }
 .strom-ende-liste svg { color: var(--los); flex: none; }
 .feier-zahlen.vier { grid-template-columns: repeat(4, 1fr); }
+
+/* Pause zwischen zwei Lektionen (Pomodoro): deckt die ganze App ab, damit währenddessen nichts beantwortet wird */
+.pause { position: fixed; inset: 0; z-index: 67; background: var(--bg); display: grid; place-items: center; animation: blende .2s ease-out; }
+.pause-in { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 24px; max-width: 520px; }
+.pause-uhr { font: 700 clamp(72px, 18vw, 160px)/1 var(--display); font-variant-numeric: tabular-nums; color: var(--cc, var(--accent)); }
+.pause-n { font-weight: 600; text-wrap: balance; }
+.pause-n .dot { display: inline-block; margin-right: 7px; vertical-align: middle; }
+.pause .feier-acts { margin-top: 22px; }
+@media (prefers-reduced-motion: reduce) { .pause { animation: none; } }

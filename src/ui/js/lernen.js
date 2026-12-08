@@ -758,6 +758,7 @@ export async function stand(s) {
   if (c && S.route.name === 'lernen' && S.route.slug === c.slug) hooks.zeichnen();
   else if (vorher !== s.zustand) hooks.geaendert();          // Karten und Seitenleiste zeigen den Zustand
   const hier = c && S.route.name === 'lernen' && S.route.slug === c.slug;
+  if (s.zustand === 'erledigt' && vorher !== 'erledigt' && !strom) pauseAb = Date.now();     // Pomodoro: die Pause läuft ab jetzt
   if (live && s.zustand === 'erledigt' && vorher !== 'erledigt' && hier) {
     if (!strom) Sp.feier({ s, naechste: danach(c), beiNaechste: () => aktion('naechste') });
     else if (geschafft) stromWeiter(c);
@@ -866,7 +867,7 @@ async function aktion(was) {
   if (was === 'naechste') {
     const n = danach(c);
     leeren(c);
-    if (n) return los(n.c, { lauf: S.lernLauf });
+    if (n) return pause(n);
     hooks.zeichnen();
     return;
   }
@@ -900,6 +901,44 @@ function waehlen(c, i) {
   }
   document.querySelectorAll('.lrn-frage.offen [data-lrn-opt]').forEach((b) => b.classList.toggle('gew', hat(wahl[c.key], +b.dataset.lrnOpt)));
   knopfNeu(c);
+}
+
+// ---------------------------------------------------------------- Pause zwischen zwei Lektionen (Pomodoro)
+// Die Pause beginnt mit dem Abschluss. „Nächste Lektion“ zeigt den Rest bildschirmfüllend, während die Lektion im
+// Hintergrund vorlädt (erster Zug läuft, ihre Uhr noch nicht). Danach startet sie von selbst. Antworten geht erst dann.
+export const PAUSE_MS = 5 * 60000;
+let pauseAb = 0, pauseZu = null;
+export const pauseRest = (jetzt = Date.now()) => Math.max(0, pauseAb + PAUSE_MS - jetzt);
+const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function pause(n) {
+  const lauf = S.lernLauf;
+  if (pauseZu || pauseRest() <= 0) { if (pauseZu) pauseZu(); return los(n.c, { lauf }); }
+  L.lernenVorbereiten(n.c.key, { einzeln: true });
+  const el = document.createElement('div');
+  el.className = 'pause';
+  el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Pause');
+  el.innerHTML = `<div class="pause-in" style="${cc(n.c)}">
+    <span class="ueb-eyebrow">Pause</span>
+    <div class="pause-uhr num" aria-live="off">${mmss(pauseRest())}</div>
+    <p class="muted">Steh auf, trink was, schau aus dem Fenster. Danach geht es von selbst weiter mit</p>
+    <p class="pause-n"><span class="dot"></span>${esc(n.c.short)} · ${esc(n.d.id)} ${esc(n.d.title)}</p>
+    <div class="feier-acts"><button class="btn" data-pause="zu">Abbrechen</button><button class="btn los haupt" data-pause="los">Jetzt starten</button></div></div>`;
+  document.body.appendChild(el);
+  const uhr = el.querySelector('.pause-uhr');
+  const zu = () => { clearInterval(takt); removeEventListener('keydown', tasten, true); el.remove(); pauseZu = null; };
+  const start = () => { zu(); los(n.c, { lauf }); };
+  const takt = setInterval(() => { const r = pauseRest(); uhr.textContent = mmss(r); if (r <= 0) { ton.geschafft(); start(); } }, 1000);
+  // Tasten gehen nicht an die Lektion darunter: Escape bricht ab, Tab bleibt zwischen den zwei Knöpfen
+  const tasten = (ev) => {
+    ev.stopImmediatePropagation();
+    if (ev.key === 'Escape') { ev.preventDefault(); zu(); }
+    else if (ev.key === 'Tab') { ev.preventDefault(); const b = [...el.querySelectorAll('button')]; b[(b.indexOf(document.activeElement) + 1) % b.length].focus(); }
+    else if (ev.key !== 'Enter' && ev.key !== ' ') ev.preventDefault();      // Enter und Leertaste drücken den Knopf
+  };
+  addEventListener('keydown', tasten, true);
+  el.addEventListener('click', (ev) => { const b = ev.target.closest('[data-pause]'); if (b) (b.dataset.pause === 'los' ? start : zu)(); });
+  el.querySelector('[data-pause="los"]').focus();
+  pauseZu = zu;
 }
 
 // „Lektion abschließen“: Die Lektion erscheint sofort als erledigt, nicht erst, wenn tutor.py (Roadmap, Kalender,
