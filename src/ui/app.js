@@ -101,9 +101,11 @@ function abgleichen(alt, neu) {
     y = z.nextSibling;
     for (const { name } of [...z.attributes]) if (!x.hasAttribute(name)) z.removeAttribute(name);
     for (const { name, value } of x.attributes) if (z.getAttribute(name) !== value) z.setAttribute(name, value);
+    // Felder: Der Wert kommt aus dem HTML (Entwürfe stehen dort mit drin), wie beim Ersetzen. Vor dem Abgleich der
+    // Kinder lesen: Der verschiebt den Textknoten einer textarea ins alte Feld, danach wäre x.value leer (Entwurf weg)
+    const wert = /^(INPUT|TEXTAREA|SELECT)$/.test(x.nodeName) ? (x.nodeName === 'TEXTAREA' ? x.textContent : x.value) : null;
     abgleichen(z, x);
-    // Felder: Der Wert kommt aus dem HTML (Entwürfe stehen dort mit drin), wie beim Ersetzen
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(x.nodeName) && z.value !== x.value) z.value = x.value;
+    if (wert != null && z.value !== wert) z.value = wert;
     if (x.nodeName === 'INPUT' && z.checked !== x.checked) z.checked = x.checked;
   }
   while (y) { const w = y.nextSibling; y.remove(); y = w; }
