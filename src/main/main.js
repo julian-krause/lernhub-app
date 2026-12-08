@@ -407,7 +407,13 @@ function fenster() {
   });
   if (process.env.LERNHUB_TEST) win.webContents.setAudioMuted(true);     // Tests laufen stumm: keine Spiel-Töne, keine Stimme
   win.loadURL('app://ui/index.html');
-  win.once('ready-to-show', () => win.show());
+  // Tests stören nie beim Lernen: kein Dock-Symbol, nie aktiv, durchsichtig, echte Klicks gehen durch. Für die Seite
+  // bleibt das Fenster sichtbar (document.hidden = false), Lektionsuhr und Zeichnen laufen also wie echt.
+  if (process.env.LERNHUB_TEST) {
+    if (app.dock) app.dock.hide();
+    win.setOpacity(0); win.setIgnoreMouseEvents(true);
+    win.once('ready-to-show', () => win.showInactive());
+  } else win.once('ready-to-show', () => win.show());
   win.on('focus', () => { an('fenster:fokus'); if (Date.now() - icloud.um > 15 * 60000) icloudVorrat(); });
   win.webContents.setWindowOpenHandler(({ url }) => { leiteUm(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); leiteUm(url); } });

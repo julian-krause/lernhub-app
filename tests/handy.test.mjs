@@ -55,7 +55,8 @@ try {
 
   // ---------------------------------------------------------------- iPhone-Fenster
   await app.evaluate(({ BrowserWindow }, url) => {
-    const w = new BrowserWindow({ width: 390, height: 844, show: true, title: 'iPhone' });
+    const w = new BrowserWindow({ width: 390, height: 844, show: false, title: 'iPhone' });
+    w.setOpacity(0); w.setIgnoreMouseEvents(true); w.showInactive();       // unsichtbar wie das Mac-Fenster im Test
     w.webContents.setAudioMuted(true);
     w.loadURL(url);
   }, `${B}/`);

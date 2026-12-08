@@ -27,7 +27,7 @@ try {
   // andere App: Fenster versteckt, wieder da (visibilitychange, die Lektionsuhr meldet sich)
   await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.hide(); });
   await new Promise((r) => setTimeout(r, 1500));
-  await app.evaluate(({ BrowserWindow }) => { const w = BrowserWindow.getAllWindows()[0]; w.show(); w.focus(); });
+  await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows()[0].showInactive(); });
   await new Promise((r) => setTimeout(r, 1500));
   check(await feld() === TEXT, 'nach Verstecken und Zurückholen steht der Text noch da: ' + JSON.stringify(await feld()));
 
